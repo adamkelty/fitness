@@ -1,0 +1,71 @@
+version: 2
+
+# Every fact's date_key must exist in dim_date, and every grain key is unique.
+# These run on every `dbt build`; a failure stops anything downstream.
+
+models:
+  - name: dim_date
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+
+  - name: fact_run
+    description: One row per run (Apple Health, all sources, deduped and stitched).
+    columns:
+      - name: workout_id
+        data_tests: [unique, not_null]
+      - name: date_key
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+
+  - name: fact_run_split
+    description: One row per run-mile, rebuilt from raw distance samples.
+    data_tests:
+      - unique_combination:
+          columns: [workout_id, mile]
+    columns:
+      - name: workout_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('fact_run'), field: workout_id}
+
+  - name: fact_sleep_night
+    columns:
+      - name: date_key
+        data_tests:
+          - unique
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+
+  - name: fact_daily_health
+    columns:
+      - name: date_key
+        data_tests:
+          - unique
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+
+  - name: dim_gear
+    columns:
+      - name: gear_key
+        data_tests: [unique, not_null]
+
+  - name: dim_activity_type
+    columns:
+      - name: type_key
+        data_tests: [unique, not_null]
+
+  - name: fact_activity
+    description: One row per Strava activity. Rides carry power here.
+    columns:
+      - name: activity_id
+        data_tests: [unique, not_null]
+      - name: date_key
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: gear_key
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_gear'), field: gear_key}

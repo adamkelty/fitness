@@ -1,0 +1,27 @@
+name: fitness
+version: "0.1.0"
+config-version: 2
+profile: fitness
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+vars:
+  # Day-level grouping (runs, sleep nights, daily metrics) happens in local
+  # time. Apple stores every timestamp with its UTC offset, so this is only
+  # needed to decide which calendar day a moment belongs to.
+  local_tz: "America/Indiana/Indianapolis"
+
+models:
+  fitness:
+    # staging = typed, renamed views straight over bronze files. Cheap, no
+    # storage, re-read on every build.
+    staging:
+      +materialized: view
+    # silver = cleaned, deduped, one grain per table (Fabric: Lakehouse tables)
+    silver:
+      +materialized: table
+    # gold = the star schema reports and voice questions read (Fabric: Warehouse)
+    gold:
+      +materialized: table
