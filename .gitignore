@@ -9,8 +9,19 @@ wheels/
 # Virtual environments
 .venv
 
-# Pipeline output
+# Pipeline output, including the DuckDB warehouse (data/warehouse.duckdb).
+# Health data never goes in git.
 data/
+
+# Secrets
+.env
+
+# dbt build artifacts
+warehouse/target/
+warehouse/logs/
+warehouse/dbt_packages/
+warehouse/.user.yml
+logs/
 
 # macOS
 .DS_Store

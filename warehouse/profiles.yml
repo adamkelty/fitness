@@ -1,0 +1,10 @@
+# Lives in the repo on purpose: there are no secrets in it, only a file path.
+# FITNESS_DATA_DIR is set by `python -m pipeline.warehouse`; running dbt by
+# hand from this folder falls back to ../data.
+fitness:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('FITNESS_DATA_DIR', '../data') }}/warehouse.duckdb"
+      threads: 4

@@ -1,0 +1,83 @@
+version: 2
+
+models:
+  - name: ah_runs
+    description: One row per physical run, deduped across sources and stitched across pauses.
+    columns:
+      - name: workout_id
+        description: The first segment's workout id; the run's key.
+        data_tests: [unique, not_null]
+      - name: source_name
+        data_tests: [not_null]
+
+  - name: ah_sleep_nights
+    columns:
+      - name: night_of
+        data_tests: [unique, not_null]
+
+  - name: ah_daily
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+
+  - name: ah_run_splits
+    data_tests:
+      - unique_combination:
+          columns: [workout_id, mile]
+    columns:
+      - name: workout_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('ah_runs')
+                field: workout_id
+
+  - name: strava_activities
+    columns:
+      - name: activity_id
+        data_tests: [unique, not_null]
+
+  - name: strava_gear
+    columns:
+      - name: gear_id
+        data_tests: [unique, not_null]
+
+unit_tests:
+  # Synthetic rows only: this repo is public, so no real data goes in tests.
+  - name: ah_runs_dedupes_overlaps_and_stitches_pauses
+    description: >
+      A watch run paused for 10 minutes becomes one run; a Strava copy of the
+      same run is dropped; a PM run the same day stays separate.
+    model: ah_runs
+    given:
+      - input: ref('stg_ah__workouts')
+        format: sql
+        rows: |
+          select 1 as workout_id, 'Running' as activity_type, 'Watch' as source_name,
+                 timestamptz '2026-08-01 07:00:00-04' as start_ts, timestamptz '2026-08-01 07:30:00-04' as end_ts,
+                 date '2026-08-01' as local_date, false as indoor, 30.0 as duration_min, 3.5 as distance_mi,
+                 140.0 as avg_heartrate, 160.0 as max_heartrate, null::double as avg_power_w, null::double as avg_gct_ms,
+                 null::double as avg_vert_osc_cm, null::double as avg_stride_m, 300.0 as active_kcal, 5000.0 as steps,
+                 null::double as avg_mets, null::double as distance_cycling_mi, 50.0 as elevation_gain_ft,
+                 70.0 as weather_temp_f, 0.6 as weather_humidity_pct
+          union all
+          select 2, 'Running', 'Watch', timestamptz '2026-08-01 07:40:00-04', timestamptz '2026-08-01 08:10:00-04',
+                 date '2026-08-01', false, 30.0, 3.5, 150.0, 170.0, null, null, null, null, 320.0, 5100.0,
+                 null, null, 40.0, null, null
+          union all
+          select 3, 'Running', 'Strava', timestamptz '2026-08-01 07:01:00-04', timestamptz '2026-08-01 08:09:00-04',
+                 date '2026-08-01', false, 68.0, 7.1, 146.0, 171.0, null, null, null, null, 600.0, null,
+                 null, null, 90.0, null, null
+          union all
+          select 4, 'Running', 'Watch', timestamptz '2026-08-01 18:00:00-04', timestamptz '2026-08-01 18:30:00-04',
+                 date '2026-08-01', false, 30.0, 3.0, 135.0, 150.0, null, null, null, null, 250.0, 4500.0,
+                 null, null, 20.0, null, null
+          union all
+          select 5, 'Cycling', 'Watch', timestamptz '2026-08-02 07:00:00-04', timestamptz '2026-08-02 08:00:00-04',
+                 date '2026-08-02', false, 60.0, null, 130.0, 150.0, null, null, null, null, 500.0, null,
+                 null, 20.0, 300.0, null, null
+    expect:
+      # dict format may list just the columns under test.
+      rows:
+        - {workout_id: 1, n_segments: 2, source_name: Watch, duration_min: 60.0, distance_mi: 7.0, avg_heartrate: 145.0, max_heartrate: 170.0, elevation_gain_ft: 90.0}
+        - {workout_id: 4, n_segments: 1, source_name: Watch, duration_min: 30.0, distance_mi: 3.0, avg_heartrate: 135.0, max_heartrate: 150.0, elevation_gain_ft: 20.0}

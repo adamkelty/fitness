@@ -1,13 +1,25 @@
 [project]
 name = "fitness"
 version = "0.1.0"
-description = "Add your description here"
+description = "Personal fitness and health data warehouse: Apple Health + Strava, DuckDB + dbt"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "dbt-core>=1.12.8",
+    "dbt-duckdb>=1.11.1",
+    "duckdb>=2.0.1",
     "matplotlib>=3.11.1",
     "pandas>=3.0.3",
     "pyarrow>=24.0.0",
     "python-dotenv>=1.2.2",
     "requests>=2.34.2",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

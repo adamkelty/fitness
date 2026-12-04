@@ -1,0 +1,28 @@
+version: 2
+
+# Bronze is raw files, written by the Python extractors in pipeline/bronze.
+# dbt never calls an API or edits these: it only reads them.
+sources:
+  - name: apple_health
+    meta:
+      external_location: "read_parquet('{{ env_var(\"FITNESS_DATA_DIR\", \"../data\") }}/bronze/apple_health/{name}.parquet')"
+    tables:
+      - name: workouts
+        description: One row per workout from export.xml, every activity type and source.
+      - name: workout_events
+        description: Pause/resume and segment events inside each workout.
+      - name: records
+        description: Every sample of every measured type, one file per type under records/.
+        meta:
+          external_location: "read_parquet('{{ env_var(\"FITNESS_DATA_DIR\", \"../data\") }}/bronze/apple_health/records/*.parquet', union_by_name = true)"
+
+  - name: strava
+    meta:
+      external_location: "read_parquet('{{ env_var(\"FITNESS_DATA_DIR\", \"../data\") }}/bronze/{name}.parquet')"
+    tables:
+      - name: activities
+        description: Strava activity summaries from the API, as returned.
+      - name: gear
+        description: Bikes and shoes referenced by activities.
+      - name: splits
+        description: Strava's own per-mile splits for runs.
